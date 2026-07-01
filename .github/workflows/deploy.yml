@@ -1,0 +1,38 @@
+name: Deploy App to EC2
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout del codigo
+      uses: actions/checkout@v4
+
+    - name: Desplegar en EC2 via SSH
+      uses: appleboy/ssh-action@v1.0.3
+      with:
+        host: ${{ secrets.SSH_HOST }}
+        username: ${{ secrets.SSH_USER }}
+        key: ${{ secrets.SSH_KEY }}
+        script: |
+          # Clonar o actualizar el repositorio dentro de la EC2
+          if [ ! -d "app" ]; then
+            git clone https://github.com/${{ github.repository }}.git app
+            cd app
+          else
+            cd app
+            git pull origin main
+          fi
+          
+          # Construir la imagen de Docker
+          docker build -t webapp .
+          
+          # Detener y eliminar contenedor previo si existe
+          docker stop webapp-container || true
+          docker rm webapp-container || true
+          
+          # Correr el nuevo contenedor en el puerto 80
+          docker run -d --name webapp-container -p 80:80 webapp
